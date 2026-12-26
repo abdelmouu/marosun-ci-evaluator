@@ -71,6 +71,7 @@
     "avg_cell_temp": "Temp. cellule moy.",
     "requesting_data": "⚡ Requête de données...",
     "system_synced": "✓ Système synchronisé (Live)",
+    "system_synced_local": "✓ Synchronisé (Climatologie locale)",
     "anre_tariff": "Tarif ANRE: 1.10 MAD/kWh",
     "surplus_cap_desc": "Cap d'injection: 20% (Loi 82 21)",
     "pre_feasibility_audit": "Audit de Pré Faisabilité Solaire",

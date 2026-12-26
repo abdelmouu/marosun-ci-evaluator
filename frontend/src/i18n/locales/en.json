@@ -71,6 +71,7 @@
     "avg_cell_temp": "Avg. cell temperature",
     "requesting_data": "⚡ Requesting data...",
     "system_synced": "✓ System Synced (Live)",
+    "system_synced_local": "✓ Synced (Local Climatology)",
     "anre_tariff": "ANRE Tariff: 1.10 MAD/kWh",
     "surplus_cap_desc": "Surplus Cap: 20% (Law 82 21)",
     "pre_feasibility_audit": "Solar Pre Feasibility Audit",

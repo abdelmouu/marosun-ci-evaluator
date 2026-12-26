@@ -5,9 +5,7 @@ import { DEFAULT_PSH, DEFAULT_PR, TARIFF_INJECTION, TARIFF_SELF_CONSUMPTION } fr
 
 export default function ExecutiveReport() {
   const { t, i18n } = useTranslation();
-  const { onboardingData = {}, dashboardParams = {}, apiData = {}, monthlyCalculations = [] } = useAppContext();
-
-  if (!apiData || Object.keys(apiData).length === 0) return null;
+  const { onboardingData = {}, dashboardParams = {}, effectiveData = null, monthlyCalculations = [] } = useAppContext();
 
   const city = onboardingData?.city || {};
   const pKwp = dashboardParams?.pKwp || 100;
@@ -15,14 +13,14 @@ export default function ExecutiveReport() {
   const useDynamicThermal = dashboardParams?.useDynamicThermal || false;
 
   // Calculations
-  let totalAc = apiData?.metrics?.summary?.total_generated_kwh || 0;
-  let surplusRaw = apiData?.metrics?.splits?.surplus_generated_kwh || 0;
-  let surplusAllowed = apiData?.metrics?.splits?.surplus_allowed_grid_kwh || 0;
-  let surplusLost = apiData?.metrics?.splits?.surplus_lost_curtailed_kwh || 0;
-  let savingsMad = apiData?.metrics?.financials?.total_annual_benefit_mad || 0;
-  let co2 = apiData?.metrics?.environmental?.avoided_co2_tons_per_year || 0;
-  let psh = apiData?.metrics?.summary?.annual_psh_hours || DEFAULT_PSH;
-  let pr = apiData?.metrics?.thermal_model?.pr_used_avg || DEFAULT_PR;
+  const totalAc = effectiveData?.metrics?.summary?.total_generated_kwh || 0;
+  const surplusRaw = effectiveData?.metrics?.splits?.surplus_generated_kwh || 0;
+  const surplusAllowed = effectiveData?.metrics?.splits?.surplus_allowed_grid_kwh || 0;
+  const surplusLost = effectiveData?.metrics?.splits?.surplus_lost_curtailed_kwh || 0;
+  const savingsMad = effectiveData?.metrics?.financials?.total_annual_benefit_mad || 0;
+  const co2 = effectiveData?.metrics?.environmental?.avoided_co2_tons_per_year || 0;
+  const psh = effectiveData?.metrics?.summary?.annual_psh_hours || DEFAULT_PSH;
+  const pr = effectiveData?.metrics?.thermal_model?.pr_used_avg || DEFAULT_PR;
 
   // 25-Year Projection Logic
   const projections = useMemo(() => {
@@ -45,6 +43,8 @@ export default function ExecutiveReport() {
     return data;
   }, [totalAc, alphaSelf]);
 
+  if (!effectiveData || Object.keys(effectiveData).length === 0) return null;
+
   const lossMad = surplusLost * TARIFF_INJECTION;
   const isExceeded = surplusLost > 0;
   const generatedDate = new Date().toLocaleDateString(i18n.language === 'fr' ? 'fr-FR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -60,7 +60,7 @@ export default function ExecutiveReport() {
         <h1 className="text-4xl font-bold mb-2 tracking-tight">{t('report.cover_title')}</h1>
         <div className="text-sm text-gray-600 space-y-1">
           <p><strong>{t('report.date')}:</strong> {generatedDate}</p>
-          <p><strong>{t('report.location')}:</strong> {city?.name} ({city?.lat.toFixed(4)}°N, {city?.lon.toFixed(4)}°W)</p>
+          <p><strong>{t('report.location')}:</strong> {city?.name} ({(city?.lat || 0).toFixed(4)}°N, {(city?.lon || 0).toFixed(4)}°W)</p>
           <p><strong>{t('report.project_id')}:</strong> {projectId}</p>
         </div>
       </div>

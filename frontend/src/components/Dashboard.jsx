@@ -7,15 +7,15 @@ import RegulatoryGauge from './RegulatoryGauge';
 import ExecutiveReport from './ExecutiveReport';
 import { useAppContext } from '../context/AppContext';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_PSH, DEFAULT_PR, TARIFF_SELF_CONSUMPTION } from '../config/constants';
 
 export default function Dashboard() {
   const { t } = useTranslation();
-  const { 
-    onboardingData, 
-    dashboardParams, 
-    apiData, 
-    apiError, 
+  const {
+    onboardingData,
+    dashboardParams,
+    apiData,
+    effectiveData,
+    apiError,
     isRefetching,
     updateDashboardParams,
     updateCity
@@ -31,14 +31,8 @@ export default function Dashboard() {
   const selectedCity = onboardingData.city;
   const { pKwp, alphaSelf, activeProfile, useDynamicThermal = false } = dashboardParams;
 
-  const annualYieldKwh = pKwp * DEFAULT_PSH * DEFAULT_PR;
-  const simulatedSavingsMad = (annualYieldKwh * (alphaSelf / 100)) * TARIFF_SELF_CONSUMPTION;
-  const simulatedAvoidedCo2Tons = (annualYieldKwh * 0.604) / 1000;
-
-  const liveYield = apiData?.metrics?.summary?.total_generated_kwh ?? annualYieldKwh;
-  const liveSavings = apiData?.metrics?.financials?.total_annual_benefit_mad ?? simulatedSavingsMad;
-  const liveCo2 = apiData?.metrics?.environmental?.avoided_co2_tons_per_year ?? simulatedAvoidedCo2Tons;
-  const ghiDailyVector = apiData?.raw_data_hourly_or_daily?.ghi_daily ?? {};
+  const ghiDailyVector = effectiveData?.raw_data_hourly_or_daily?.ghi_daily ?? {};
+  const thermalModel = effectiveData?.metrics?.thermal_model;
 
   const pKwpPercentage = ((pKwp - 10) / (500 - 10)) * 100;
   const alphaPercentage = ((alphaSelf - 60) / (95 - 60)) * 100;
@@ -91,7 +85,7 @@ export default function Dashboard() {
                     value={pKwp === 0 ? '' : pKwp}
                     onChange={(e) => {
                       const val = e.target.value;
-                      updateDashboardParams({ pKwp: val === '' ? 0 : Number(val) });
+                      updateDashboardParams({ pKwp: val === '' ? 0 : Number(val) }, { debounce: true });
                     }}
                     className="w-full bg-transparent text-right font-mono text-sm text-text-heading outline-none focus:ring-0 appearance-none"
                   />
@@ -104,7 +98,7 @@ export default function Dashboard() {
                 max="500"
                 step="5"
                 value={pKwp}
-                onChange={(e) => updateDashboardParams({ pKwp: Number(e.target.value) })}
+                onChange={(e) => updateDashboardParams({ pKwp: Number(e.target.value) }, { debounce: true })}
                 className={sliderInputClass}
                 style={sliderTrackStyle1}
               />
@@ -122,7 +116,7 @@ export default function Dashboard() {
                     value={alphaSelf === 0 ? '' : alphaSelf}
                     onChange={(e) => {
                       const val = e.target.value;
-                      updateDashboardParams({ alphaSelf: val === '' ? 0 : Number(val), activeProfile: 'custom' });
+                      updateDashboardParams({ alphaSelf: val === '' ? 0 : Number(val), activeProfile: 'custom' }, { debounce: true });
                     }}
                     className="w-full bg-transparent text-right font-mono text-sm text-text-heading outline-none focus:ring-0 appearance-none"
                   />
@@ -135,7 +129,7 @@ export default function Dashboard() {
                 max="95"
                 step="1"
                 value={alphaSelf}
-                onChange={(e) => updateDashboardParams({ alphaSelf: Number(e.target.value), activeProfile: 'custom' })}
+                onChange={(e) => updateDashboardParams({ alphaSelf: Number(e.target.value), activeProfile: 'custom' }, { debounce: true })}
                 className={sliderInputClass}
                 style={sliderTrackStyle2}
               />
@@ -194,15 +188,15 @@ export default function Dashboard() {
               </div>
 
               {/* Micro KPI Thermique */}
-              {dashboardParams?.useDynamicThermal && apiData?.metrics?.thermal_model && (
+              {dashboardParams?.useDynamicThermal && thermalModel && (
                 <div className="mt-3 bg-canvas-base p-2.5 border border-card-border flex flex-col gap-1">
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-text-muted">{t('dashboard.effective_pr')}</span>
-                    <span className="font-mono text-[11px] font-bold text-brand tabular-nums">{(apiData?.metrics?.thermal_model?.pr_used_avg || 0).toFixed(3)}</span>
+                    <span className="font-mono text-[11px] font-bold text-brand tabular-nums">{(thermalModel.pr_used_avg || 0).toFixed(3)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-text-muted">{t('dashboard.avg_cell_temp')}</span>
-                    <span className="font-mono text-[10px] font-medium text-text-muted tabular-nums">{(apiData?.metrics?.thermal_model?.avg_cell_temp_c || 0).toFixed(1)} °C</span>
+                    <span className="font-mono text-[10px] font-medium text-text-muted tabular-nums">{(thermalModel.avg_cell_temp_c || 0).toFixed(1)} °C</span>
                   </div>
                 </div>
               )}
@@ -215,8 +209,13 @@ export default function Dashboard() {
 
         <div className="mt-auto pt-4 border-t border-[rgba(200,215,235,0.50)] flex flex-col gap-1 font-mono text-[10px] text-text-muted print:hidden">
           {isRefetching && <span className="text-brand animate-pulse">{t('dashboard.requesting_data')}</span>}
-          {apiError && <span className="text-rose-600 font-semibold flex flex-wrap break-all">❌ {t('dashboard.status')} {apiError}</span>}
-          {!isRefetching && !apiError && <span className="text-emerald-600 font-medium">{t('dashboard.system_synced')}</span>}
+          {!isRefetching && apiError && <span className="text-rose-600 font-semibold flex flex-wrap break-all">❌ {t('dashboard.status')} {apiError}</span>}
+          {!isRefetching && !apiError && effectiveData?.data_source === 'live' && (
+            <span className="text-emerald-600 font-medium">{t('dashboard.system_synced')}</span>
+          )}
+          {!isRefetching && !apiError && effectiveData?.data_source === 'simulated' && (
+            <span className="text-amber-600 font-medium">{t('dashboard.system_synced_local')}</span>
+          )}
           <div className="text-text-faint text-[9px] leading-relaxed mt-1.5">
             {t('dashboard.anre_tariff')} <br />
             {t('dashboard.surplus_cap_desc')}
@@ -242,6 +241,7 @@ export default function Dashboard() {
               <DataSourceBadge
                 source={apiData?.data_source}
                 error={apiError}
+                isLoading={isRefetching}
               />
             )}
             <PrintButton />
@@ -250,16 +250,16 @@ export default function Dashboard() {
 
         <div className="print:hidden">
           <KpiCards
-            yields={apiData?.metrics?.summary?.total_generated_kwh || (pKwp * 1820 * 0.78)}
-            selfConsumed={apiData?.metrics?.splits?.self_consumed_kwh || 0}
-            gridSurplus={apiData?.metrics?.splits?.surplus_allowed_grid_kwh || 0}
-            revenue={apiData?.metrics?.financials?.total_annual_benefit_mad || 0}
-            co2={apiData?.metrics?.environmental?.avoided_co2_tons_per_year || 0}
+            yields={effectiveData?.metrics?.summary?.total_generated_kwh ?? 0}
+            selfConsumed={effectiveData?.metrics?.splits?.self_consumed_kwh ?? 0}
+            gridSurplus={effectiveData?.metrics?.splits?.surplus_allowed_grid_kwh ?? 0}
+            revenue={effectiveData?.metrics?.financials?.total_annual_benefit_mad ?? 0}
+            co2={effectiveData?.metrics?.environmental?.avoided_co2_tons_per_year ?? 0}
           />
         </div>
 
         <div className="mt-4 print:hidden">
-          <RegulatoryGauge pKwp={pKwp} alphaSelf={alphaSelf} apiData={apiData} />
+          <RegulatoryGauge pKwp={pKwp} alphaSelf={alphaSelf} apiData={effectiveData} />
         </div>
 
         <section className="flex-1 min-h-0 mt-4 h-full relative print:hidden">
@@ -268,7 +268,7 @@ export default function Dashboard() {
             pKwp={pKwp}
             alphaSelf={alphaSelf}
             isLoading={isRefetching}
-            apiData={apiData}
+            apiData={effectiveData}
           />
         </section>
 

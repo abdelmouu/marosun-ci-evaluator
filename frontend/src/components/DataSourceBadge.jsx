@@ -1,10 +1,15 @@
 import { useTranslation } from 'react-i18next';
 
-export default function DataSourceBadge({ source, error }) {
+export default function DataSourceBadge({ source, error, isLoading = false }) {
   const { t } = useTranslation();
-  
+
+  // Never flash the simulated badge while a request is actively in flight
+  if (isLoading && !error) {
+    return null;
+  }
+
   // En cas d'erreur totale (backend down), on le considère comme simulé dans le dashboard
-  const isSimulated = source === 'simulated' || error;
+  const isSimulated = source === 'simulated' || Boolean(error);
 
   if (isSimulated) {
     return (
